@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TestLab Crisis - ISO 29119 Testing Simulation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f172a;--card:#1e293b;--card2:#334155;--border:#475569;--text:#f1f5f9;--muted:#94a3b8;--blue:#3B82F6;--green:#22C55E;--red:#EF4444;--yellow:#EAB308;--purple:#a855f7}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.screen{display:none;min-height:100vh;animation:fadeIn .4s ease}
+.screen.active{display:flex;flex-direction:column;align-items:center}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes slideDown{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes shake{0%,100%{transform:translateX(0)}10%,30%,50%,70%,90%{transform:translateX(-4px)}20%,40%,60%,80%{transform:translateX(4px)}}
+@keyframes floatUp{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-60px) scale(1.5)}}
+@keyframes glowPulse{0%,100%{box-shadow:0 0 5px rgba(59,130,246,.2)}50%{box-shadow:0 0 20px rgba(59,130,246,.5)}}
+@keyframes timerPulse{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes streakBounce{0%{transform:scale(1)}50%{transform:scale(1.3)}100%{transform:scale(1)}}
+@keyframes particleFloat{0%{transform:translateY(100vh) rotate(0deg);opacity:0}10%{opacity:.6}90%{opacity:.6}100%{transform:translateY(-10vh) rotate(720deg);opacity:0}}
+@keyframes correctFlash{0%{background:var(--card)}50%{background:rgba(34,197,94,.1)}100%{background:var(--card)}}
+@keyframes incorrectFlash{0%{background:var(--card)}50%{background:rgba(239,68,68,.1)}100%{background:var(--card)}}
+.particles{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.particle{position:absolute;width:4px;height:4px;border-radius:50%;animation:particleFloat linear infinite;opacity:0}
+.screen{position:relative;z-index:1}
+.intro-screen{justify-content:center;padding:2rem}
+.intro-box{max-width:700px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:3rem;text-align:center;backdrop-filter:blur(10px);box-shadow:0 8px 32px rgba(0,0,0,.3)}
+.intro-box h1{font-size:2.5rem;font-weight:800;background:linear-gradient(135deg,var(--blue),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:.5rem;animation:glowPulse 3s infinite}
+.intro-box .subtitle{color:var(--muted);font-size:1.1rem;margin-bottom:2rem}
+.intro-box h2{font-size:1.2rem;color:var(--blue);margin:1.5rem 0 .75rem;text-align:left}
+.intro-box p,.intro-box ul{text-align:left;color:var(--muted);line-height:1.7;font-size:.95rem}
+.intro-box ul{list-style:none;padding:0}.intro-box li{padding:.3rem 0;padding-left:1.5rem;position:relative}
+.intro-box li::before{content:'▸';position:absolute;left:0;color:var(--blue)}
+.btn{padding:.75rem 2rem;border:none;border-radius:10px;font-family:'Inter',sans-serif;font-weight:600;font-size:1rem;cursor:pointer;transition:all .2s ease}
+.btn:hover{transform:translateY(-2px);box-shadow:0 4px 15px rgba(0,0,0,.3)}
+.btn-primary{background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;margin-top:1.5rem;position:relative;overflow:hidden}
+.btn-primary::after{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:linear-gradient(45deg,transparent,rgba(255,255,255,.1),transparent);transform:rotate(45deg);transition:all .3s}
+.btn-primary:hover::after{left:100%}
+.btn-sm{padding:.5rem 1.2rem;font-size:.85rem}
+.game-screen{padding-top:0}
+.timer-bar{width:100%;height:6px;background:var(--bg);border-radius:3px;margin-bottom:1.5rem;overflow:hidden;position:relative}
+.timer-fill{height:100%;border-radius:3px;transition:width .3s linear;position:relative}
+.timer-fill.safe{background:linear-gradient(90deg,var(--green),var(--blue))}
+.timer-fill.warning{background:linear-gradient(90deg,var(--yellow),#f97316);animation:timerPulse .5s infinite}
+.timer-fill.danger{background:linear-gradient(90deg,var(--red),#dc2626);animation:timerPulse .3s infinite}
+.timer-display{text-align:center;margin-bottom:1rem;font-size:1.1rem;font-weight:700;display:flex;align-items:center;justify-content:center;gap:.5rem}
+.timer-display .timer-icon{font-size:1.3rem}
+.timer-display.warning{color:var(--yellow)}.timer-display.danger{color:var(--red)}
+.streak-badge{position:fixed;top:80px;right:20px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;padding:.5rem 1rem;border-radius:20px;font-weight:700;font-size:.9rem;z-index:11;display:none;animation:streakBounce .5s ease;box-shadow:0 4px 15px rgba(245,158,11,.4)}
+.streak-badge.active{display:flex;align-items:center;gap:.4rem}
+.score-popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:2.5rem;font-weight:800;pointer-events:none;z-index:200;animation:floatUp 1.2s ease forwards}
+.score-popup.good{color:var(--green)}.score-popup.bad{color:var(--red)}.score-popup.mid{color:var(--yellow)}
+.metrics-bar{width:100%;background:linear-gradient(180deg,var(--card),rgba(30,41,59,.95));border-bottom:1px solid var(--border);padding:1rem 2rem;position:sticky;top:0;z-index:10;backdrop-filter:blur(10px)}
+.metrics-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.75rem;max-width:1200px;margin:0 auto}
+.metric-item{text-align:center;transition:transform .3s}.metric-item.changed{animation:streakBounce .4s ease}
+.metric-label{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:4px}
+.metric-track{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.3)}
+.metric-fill{height:100%;border-radius:4px;transition:width .8s cubic-bezier(.4,0,.2,1),background .5s ease;box-shadow:0 0 6px rgba(59,130,246,.3)}
+.metric-val{font-size:.75rem;font-weight:700;margin-top:2px;transition:color .3s}
+.phase-content{max-width:800px;width:100%;padding:2rem;flex:1}
+.phase-header{text-align:center;margin-bottom:2rem}
+.phase-num{font-size:.85rem;color:var(--blue);font-weight:600;text-transform:uppercase;letter-spacing:1px}
+.phase-title{font-size:1.8rem;font-weight:800;margin:.5rem 0;background:linear-gradient(135deg,var(--text),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.scenario-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.75rem;margin-bottom:1rem;line-height:1.7;color:var(--muted);box-shadow:0 4px 15px rgba(0,0,0,.2);transition:border-color .3s}
+.options-grid{display:flex;flex-direction:column;gap:.75rem}
+.option-btn{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.25rem;text-align:left;cursor:pointer;transition:all .25s cubic-bezier(.4,0,.2,1);font-family:'Inter',sans-serif;font-size:.95rem;color:var(--text);line-height:1.5;position:relative;overflow:hidden}
+.option-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(59,130,246,.05),transparent);transform:translateX(-100%);transition:transform .5s}
+.option-btn:hover{border-color:var(--blue);background:rgba(59,130,246,.08);transform:translateX(4px);box-shadow:0 4px 12px rgba(59,130,246,.15)}
+.option-btn:hover::before{transform:translateX(100%)}
+.option-btn:active{transform:translateX(2px) scale(.99)}
+.option-btn .opt-label{font-weight:700;color:var(--blue);margin-right:.5rem}
+.open-area{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.5rem;box-shadow:0 4px 15px rgba(0,0,0,.2)}
+.open-area textarea{width:100%;min-height:120px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'Inter',sans-serif;font-size:.95rem;padding:1rem;resize:vertical;line-height:1.6;transition:border-color .3s,box-shadow .3s}
+.open-area textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+.open-area .hint{color:var(--muted);font-size:.8rem;margin-bottom:.75rem;font-style:italic}
+.keyword-results{margin:1rem 0}
+.kw-found,.kw-missed{display:inline-block;padding:.25rem .6rem;border-radius:6px;font-size:.8rem;font-weight:600;margin:.25rem;transition:transform .2s}
+.kw-found{background:rgba(34,197,94,.15);color:var(--green);border:1px solid rgba(34,197,94,.3)}
+.kw-found:hover{transform:scale(1.1)}
+.kw-missed{background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+.feedback-overlay,.crisis-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;justify-content:center;align-items:center;z-index:100;padding:1rem;backdrop-filter:blur(4px)}
+.feedback-overlay.active,.crisis-overlay.active{display:flex}
+.feedback-card{background:var(--card);border-radius:16px;padding:2rem;max-width:600px;width:100%;max-height:85vh;overflow-y:auto;animation:slideDown .3s ease;border:2px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.feedback-card.correct{border-color:var(--green);box-shadow:0 20px 60px rgba(34,197,94,.15)}
+.feedback-card.partial{border-color:var(--yellow);box-shadow:0 20px 60px rgba(234,179,8,.15)}
+.feedback-card.incorrect{border-color:var(--red);box-shadow:0 20px 60px rgba(239,68,68,.15)}
+.fb-title{font-size:1.3rem;font-weight:700;margin-bottom:1rem}
+.fb-text{color:var(--muted);line-height:1.7;margin-bottom:1.25rem;font-size:.95rem}
+.fb-bonus{color:var(--blue);font-size:.85rem;font-weight:600;margin-bottom:.75rem;padding:.4rem .8rem;background:rgba(59,130,246,.1);border-radius:8px;display:inline-block}
+.metric-change{display:flex;align-items:center;gap:.5rem;padding:.3rem 0;font-size:.9rem;font-weight:600}
+.metric-change.pos{color:var(--green)}.metric-change.neg{color:var(--red)}
+.crisis-overlay{z-index:110}
+.crisis-card{background:linear-gradient(135deg,#1e293b,#312e81);border:2px solid var(--yellow);border-radius:16px;padding:2rem;max-width:500px;width:100%;text-align:center;animation:pulse .5s ease;box-shadow:0 0 40px rgba(234,179,8,.2)}
+.crisis-card h2{color:var(--yellow);font-size:1.5rem;margin-bottom:1rem}
+.crisis-card p{color:var(--muted);line-height:1.6;margin-bottom:1rem}
+.result-screen{justify-content:center;padding:2rem}
+.result-box{max-width:750px;width:100%;background:var(--card);border-radius:16px;padding:2.5rem;border:1px solid var(--border);box-shadow:0 8px 32px rgba(0,0,0,.3)}
+.result-box h1{text-align:center;font-size:2rem;margin-bottom:.5rem}
+.result-outcome{text-align:center;font-size:1.2rem;color:var(--muted);margin-bottom:2rem}
+.result-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1rem;margin-bottom:2rem}
+.rm-item{background:var(--bg);border-radius:10px;padding:1rem;text-align:center;transition:transform .2s,box-shadow .2s}
+.rm-item:hover{transform:translateY(-3px);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.rm-item .rm-label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.rm-item .rm-val{font-size:1.5rem;font-weight:800;margin-top:.25rem}
+.score-display{text-align:center;font-size:2rem;font-weight:800;background:linear-gradient(135deg,var(--blue),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:1.5rem}
+.decision-log{margin-bottom:2rem}.decision-log h3{font-size:1.1rem;margin-bottom:1rem;color:var(--blue)}
+.log-item{display:flex;gap:.75rem;align-items:flex-start;padding:.6rem 0;border-bottom:1px solid var(--border);font-size:.85rem;flex-wrap:wrap;transition:background .2s}
+.log-item:hover{background:rgba(59,130,246,.05);border-radius:6px}
+.log-icon{font-size:1.1rem;flex-shrink:0}.log-phase{color:var(--muted)}.log-choice{font-weight:600}
+.score-info{color:var(--muted);font-size:.85rem;text-align:center;margin-bottom:1.5rem}
+.progress-bar{max-width:1200px;margin:0 auto;height:4px;background:var(--bg);border-radius:2px;margin-top:.5rem}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--purple));border-radius:2px;transition:width .5s ease;box-shadow:0 0 8px rgba(59,130,246,.4)}
+.shake{animation:shake .4s ease}
+@media(max-width:900px){.metrics-grid{grid-template-columns:repeat(4,1fr)}.streak-badge{top:auto;bottom:20px;right:20px}}
+@media(max-width:600px){.metrics-grid{grid-template-columns:repeat(2,1fr)}.phase-title{font-size:1.4rem}.intro-box h1{font-size:1.8rem}.result-metrics{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="particles" id="particles"></div>
+<div class="streak-badge" id="streakBadge">🔥 <span id="streakText"></span></div>
+<div id="intro" class="screen intro-screen active">
+<div class="intro-box">
+<h1>⚗️ TestLab Crisis</h1>
+<p class="subtitle">An ISO 29119 Software Testing Simulation</p>
+<h2>📋 What is this game?</h2>
+<p>You are a <strong>Test Manager</strong> delivering a banking software product under strict deadlines, limited resources, and increasing risk. Every decision impacts 7 critical project metrics.</p>
+<h2>📐 What is ISO 29119?</h2>
+<p>ISO/IEC/IEEE 29119 is the international standard for software testing — defining best practices for test planning, execution, incident management, and reporting.</p>
+<h2>🎯 How to Play</h2>
+<ul>
+<li>Progress through 36 phases of the testing lifecycle</li>
+<li>Multiple-choice AND open-ended questions</li>
+<li>⏱️ Each phase is timed — answer quickly for bonus points!</li>
+<li>🔥 Build streaks for consecutive correct answers</li>
+<li>MC: Correct = 30 pts, Partial = 15 pts, Incorrect = 0 pts</li>
+<li>Open-ended: scored by key concepts mentioned (up to 30 pts)</li>
+<li>Bonus +10 for each metric in the green zone at game end</li>
+<li>⚠️ Watch out for crisis events with automatic penalties!</li>
+</ul>
+<button class="btn btn-primary" onclick="startGame()">🚀 Start Mission</button>
+</div>
+</div>
+<div id="game" class="screen game-screen">
+<div class="metrics-bar"><div class="metrics-grid" id="metricsGrid"></div><div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div></div>
+<div class="phase-content" id="phaseContent"></div>
+</div>
+<div id="result" class="screen result-screen"><div class="result-box" id="resultBox"></div></div>
+<div class="feedback-overlay" id="feedbackOverlay"><div class="feedback-card" id="feedbackCard"></div></div>
+<div class="crisis-overlay" id="crisisOverlay"><div class="crisis-card" id="crisisCard"></div></div>
+<script>
+const ML={quality:'Quality',risk:'Risk',budget:'Budget',time:'Time',coverage:'Coverage',morale:'Morale',satisfaction:'Satisfaction'};
+let metrics,score,phase,log,totalPhases,streak=0,timer=null,timeLeft=0,timerMax=0;
+function clamp(v){return Math.max(0,Math.min(100,v))}
+function getColor(k,v){if(k==='risk')return v<=35?'var(--green)':v<=55?'var(--yellow)':'var(--red)';return v>=65?'var(--green)':v>=45?'var(--yellow)':'var(--red)'}
+function renderMetrics(){const g=document.getElementById('metricsGrid');g.innerHTML='';for(const[k,l]of Object.entries(ML)){const v=metrics[k],c=getColor(k,v);g.innerHTML+=`<div class="metric-item"><div class="metric-label">${l}</div><div class="metric-track"><div class="metric-fill" style="width:${v}%;background:${c}"></div></div><div class="metric-val" style="color:${c}">${v}</div></div>`}document.getElementById('progressFill').style.width=((phase)/totalPhases*100)+'%'}
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active')}
+function applyFx(fx){for(const[k,v]of Object.entries(fx))metrics[k]=clamp(metrics[k]+v);renderMetrics()}
+// Particles
+function initParticles(){const c=document.getElementById('particles');c.innerHTML='';const colors=['#3B82F6','#a855f7','#22C55E','#EAB308','#EF4444'];for(let i=0;i<25;i++){const p=document.createElement('div');p.className='particle';p.style.left=Math.random()*100+'%';p.style.width=p.style.height=(2+Math.random()*4)+'px';p.style.background=colors[Math.floor(Math.random()*colors.length)];p.style.animationDuration=(12+Math.random()*20)+'s';p.style.animationDelay=(-Math.random()*20)+'s';c.appendChild(p)}}
+// Score popup
+function showScorePopup(pts,type){const el=document.createElement('div');el.className='score-popup '+(type==='correct'?'good':type==='partial'?'mid':'bad');el.textContent=(pts>0?'+':'')+pts+' pts';document.body.appendChild(el);setTimeout(()=>el.remove(),1300)}
+// Streak
+function updateStreak(type){if(type==='correct'){streak++;const b=document.getElementById('streakBadge'),t=document.getElementById('streakText');if(streak>=2){t.textContent='Streak x'+streak+'!';b.className='streak-badge active';b.style.animation='none';b.offsetHeight;b.style.animation='streakBounce .5s ease'}}else{streak=0;document.getElementById('streakBadge').className='streak-badge'}}
+function getStreakBonus(){return streak>=3?10:streak>=2?5:0}
+// Timer
+function startTimer(secs){clearInterval(timer);timeLeft=secs;timerMax=secs;updateTimerDisplay();timer=setInterval(()=>{timeLeft--;updateTimerDisplay();if(timeLeft<=0){clearInterval(timer);handleTimeout()}},1000)}
+function stopTimer(){clearInterval(timer)}
+function updateTimerDisplay(){const el=document.getElementById('timerDisp');const bar=document.getElementById('timerFill');if(!el||!bar)return;const pct=(timeLeft/timerMax)*100;const cls=pct>50?'safe':pct>25?'warning':'danger';el.textContent=timeLeft+'s';el.className='timer-display'+(pct<=25?' danger':pct<=50?' warning':'');bar.style.width=pct+'%';bar.className='timer-fill '+cls}
+function handleTimeout(){const p=PHASES[phase];if(p.mode==='open'){document.getElementById('openAnswer').value='(Time expired)';submitOpen()}else{const worst=p.options.findIndex(o=>o.type==='incorrect');choose(worst>=0?worst:p.options.length-1)}}
+function getTimeBonus(){const pct=timeLeft/timerMax;return pct>.7?10:pct>.4?5:0}
+// Screen shake
+function shakeScreen(){document.body.classList.add('shake');setTimeout(()=>document.body.classList.remove('shake'),500)}
+function startGame(){metrics={quality:60,risk:50,budget:80,time:80,coverage:40,morale:70,satisfaction:65};score=0;phase=0;log=[];streak=0;totalPhases=PHASES.length;document.getElementById('streakBadge').className='streak-badge';initParticles();showScreen('game');renderMetrics();renderPhase()}
+function renderPhase(){const p=PHASES[phase],el=document.getElementById('phaseContent');if(p.crisis){showCrisis(p.crisis,()=>renderContent(p,el))}else renderContent(p,el)}
+function renderContent(p,el){const secs=p.mode==='open'?90:60;let h=`<div class="phase-header"><div class="phase-num">Phase ${phase+1} of ${totalPhases}</div><h1 class="phase-title">${p.name}</h1></div><div class="timer-display" id="timerDisp"><span class="timer-icon">⏱️</span>${secs}s</div><div class="timer-bar"><div class="timer-fill safe" id="timerFill" style="width:100%"></div></div><div class="scenario-card">${p.scenario}</div>`;
+if(p.mode==='open'){h+=`<div class="open-area"><div class="hint">💡 ${p.hint}</div><textarea id="openAnswer" placeholder="Type your answer here..."></textarea><button class="btn btn-primary" onclick="submitOpen()">Submit Answer</button></div>`}
+else{h+='<div class="options-grid">';p.options.forEach((o,i)=>{h+=`<button class="option-btn" onclick="choose(${i})"><span class="opt-label">${o.label})</span>${o.text}</button>`});h+='</div>'}
+el.innerHTML=h;startTimer(secs)}
+function showCrisis(c,cb){shakeScreen();applyFx(c.fx);const el=document.getElementById('crisisCard');let f='';for(const[k,v]of Object.entries(c.fx)){const l=ML[k]||k,cls=v>0?(k==='risk'?'neg':'pos'):(k==='risk'?'pos':'neg'),s=v>0?'+':'';f+=`<div class="metric-change ${cls}">${l}: ${s}${v}</div>`}
+el.innerHTML=`<h2>${c.title}</h2><p>${c.text}</p>${f}<button class="btn btn-primary" onclick="closeCrisis()">Continue</button>`;document.getElementById('crisisOverlay').classList.add('active');window._cb=cb}
+function closeCrisis(){document.getElementById('crisisOverlay').classList.remove('active');if(window._cb)window._cb()}
+function choose(i){stopTimer();const p=PHASES[phase],o=p.options[i];const basePts=o.type==='correct'?30:o.type==='partial'?15:0;const tBonus=basePts>0?getTimeBonus():0;const sBonus=o.type==='correct'?getStreakBonus():0;const pts=basePts+tBonus+sBonus;score+=pts;applyFx(o.fx);updateStreak(o.type);log.push({phase:phase+1,name:p.name,choice:'Option '+o.label,type:o.type,mode:'mc',pts});showScorePopup(pts,o.type);showFeedbackMC(o,pts,basePts,tBonus,sBonus)}
+function showFeedbackMC(o,pts,base,tB,sB){const card=document.getElementById('feedbackCard');card.className='feedback-card '+o.type;const icon=o.type==='correct'?'✅':o.type==='partial'?'⚠️':'❌';const title=o.type==='correct'?'Correct Decision!':o.type==='partial'?'Partially Correct':'Incorrect Decision';let ch='';for(const[k,v]of Object.entries(o.fx)){const l=ML[k]||k,good=(k==='risk')?(v<0):(v>0),cls=good?'pos':'neg',s=v>0?'+':'';ch+=`<div class="metric-change ${cls}">${l}: ${s}${v}</div>`}
+let bonusHtml='';if(tB>0||sB>0)bonusHtml=`<div class="fb-bonus">⏱️ Time Bonus: +${tB}${sB>0?' | 🔥 Streak Bonus: +'+sB:''}</div>`;
+card.innerHTML=`<div class="fb-title">${icon} ${title} (+${pts} pts)</div>${bonusHtml}<div class="fb-text">${o.feedback}</div><div style="margin-bottom:1rem">${ch}</div><button class="btn btn-primary" onclick="nextPhase()">Next Phase →</button>`;document.getElementById('feedbackOverlay').classList.add('active')}
+function submitOpen(){stopTimer();const ans=document.getElementById('openAnswer').value.trim().toLowerCase();if(!ans){alert('Please type your answer before submitting.');return}
+const p=PHASES[phase];let found=[],missed=[];p.keywords.forEach(kw=>{const match=kw.terms.some(t=>ans.includes(t.toLowerCase()));if(match)found.push(kw);else missed.push(kw)});
+const pct=found.length/p.keywords.length;let basePts=Math.round(pct*30),type;if(pct>=0.6){type='correct';applyFx(p.fxGood)}else if(pct>=0.3){type='partial';applyFx(p.fxPartial)}else{type='incorrect';applyFx(p.fxBad)}
+const tB=basePts>0?getTimeBonus():0;const sB=type==='correct'?getStreakBonus():0;const pts=basePts+tB+sB;
+score+=pts;updateStreak(type);log.push({phase:phase+1,name:p.name,choice:`${found.length}/${p.keywords.length} concepts`,type,mode:'open',pts});showScorePopup(pts,type);showFeedbackOpen(p,found,missed,pts,type,tB,sB)}
+function showFeedbackOpen(p,found,missed,pts,type,tB,sB){const card=document.getElementById('feedbackCard');card.className='feedback-card '+type;const icon=type==='correct'?'✅':type==='partial'?'⚠️':'❌';
+let bonusHtml='';if(tB>0||sB>0)bonusHtml=`<div class="fb-bonus">⏱️ Time Bonus: +${tB}${sB>0?' | 🔥 Streak Bonus: +'+sB:''}</div>`;
+let kwh='<div class="keyword-results">';if(found.length)kwh+='<p style="font-size:.85rem;color:var(--green);margin-bottom:.5rem">✓ Concepts identified:</p>'+found.map(k=>`<span class="kw-found">${k.label}</span>`).join('');if(missed.length)kwh+='<p style="font-size:.85rem;color:var(--red);margin:.5rem 0">✗ Missed concepts:</p>'+missed.map(k=>`<span class="kw-missed">${k.label}</span>`).join('');kwh+='</div>';
+card.innerHTML=`<div class="fb-title">${icon} ${found.length}/${p.keywords.length} Key Concepts (+${pts} pts)</div>${bonusHtml}<div class="fb-text">${p.idealAnswer}</div>${kwh}<button class="btn btn-primary" onclick="nextPhase()">Next Phase →</button>`;document.getElementById('feedbackOverlay').classList.add('active')}
+function nextPhase(){document.getElementById('feedbackOverlay').classList.remove('active');phase++;if(phase>=PHASES.length){showResults();return}renderMetrics();renderPhase()}
+function showResults(){stopTimer();let bonus=0;const gc={quality:v=>v>=65,risk:v=>v<=35,budget:v=>v>=65,time:v=>v>=65,coverage:v=>v>=65,morale:v=>v>=65,satisfaction:v=>v>=65};for(const k of Object.keys(metrics))if(gc[k]&&gc[k](metrics[k]))bonus+=10;const total=score+bonus;
+let outcome,icon;if(metrics.quality>=65&&metrics.risk<=45&&metrics.coverage>=60&&total>=120){outcome='Successful Release';icon='🏆'}else if(metrics.quality<50||metrics.risk>70||total<45){outcome='Project Failure';icon='❌'}else if(metrics.time<=30||metrics.budget<=30||total<75){outcome='Delayed Release';icon='⏰'}else{outcome='Risky Release';icon='⚠️'}
+let mh='';for(const[k,l]of Object.entries(ML)){const v=metrics[k],c=getColor(k,v);mh+=`<div class="rm-item"><div class="rm-label">${l}</div><div class="rm-val" style="color:${c}">${v}</div></div>`}
+let lh='';log.forEach(l=>{const ic=l.type==='correct'?'✅':l.type==='partial'?'⚠️':'❌';lh+=`<div class="log-item"><span class="log-icon">${ic}</span><span class="log-phase">Phase ${l.phase}: ${l.name}</span><span class="log-choice">${l.choice} ${l.mode==='open'?'(Open)':''}  — ${l.pts} pts</span></div>`});
+document.getElementById('resultBox').innerHTML=`<h1>${icon} ${outcome}</h1><div class="result-outcome">Your journey as Test Manager is complete.</div><div class="score-display">Total Score: ${total}</div><div class="score-info">Base: ${score} | Green Bonus: +${bonus}</div><div class="result-metrics">${mh}</div><div class="decision-log"><h3>Decision Log</h3>${lh}</div><div style="text-align:center"><button class="btn btn-primary" onclick="location.reload()">🔄 Play Again</button></div>`;showScreen('result')}
+initParticles();
+
+const PHASES=[
+{name:"Test Planning",mode:"mc",scenario:"Your team has just received the project requirements for a banking software system. The release deadline is in 6 weeks. You need to create a test plan. What is your first action?",options:[
+{label:"A",text:"Create a comprehensive test plan following ISO 29119-2, defining test objectives, scope, resources, schedule, and risks.",type:"correct",feedback:"A structured test plan aligned with ISO 29119-2 is the foundation of quality testing. It ensures all stakeholders are aligned.",fx:{quality:10,risk:-10,coverage:10,morale:5}},
+{label:"B",text:"Create a basic test plan covering only functional requirements to save time.",type:"partial",feedback:"Covering only functional tests leaves non-functional risks unaddressed.",fx:{quality:5,risk:5,coverage:5}},
+{label:"C",text:"Skip the formal test plan and start testing immediately based on experience.",type:"incorrect",feedback:"Skipping the test plan violates ISO 29119 and creates uncontrolled testing with no traceability.",fx:{quality:-15,risk:20,morale:-10}},
+{label:"D",text:"Copy a test plan template from a previous project without reviewing it.",type:"partial",feedback:"Reusing templates saves time but may miss project-specific risks.",fx:{quality:3,risk:10,budget:5}}]},
+{name:"Test Plan Contents",mode:"open",scenario:"You decided to create a formal test plan. According to ISO 29119-3 (Test Documentation), what key elements should your test plan document include? List as many as you can think of.",
+hint:"Think about what a comprehensive test plan needs: objectives, scope, techniques, criteria, etc.",
+keywords:[
+{label:"Test Objectives",terms:["objective","objectives","goal","goals","purpose"]},
+{label:"Test Scope",terms:["scope","in scope","out of scope","boundaries"]},
+{label:"Schedule/Timeline",terms:["schedule","timeline","milestones","deadline","dates"]},
+{label:"Resources",terms:["resources","team","staff","personnel","roles"]},
+{label:"Risk Analysis",terms:["risk","risks","risk analysis","risk assessment"]},
+{label:"Entry Criteria",terms:["entry criteria","precondition","entry"]},
+{label:"Exit Criteria",terms:["exit criteria","completion criteria","exit","done criteria"]},
+{label:"Test Environment",terms:["environment","infrastructure","hardware","software","tools"]},
+{label:"Test Approach/Strategy",terms:["approach","strategy","methodology","techniques","test types"]}],
+idealAnswer:"According to ISO 29119-3, a test plan should include: test objectives, scope (in/out), schedule with milestones, resource allocation and roles, risk analysis, entry and exit criteria, test environment requirements, and the overall test approach/strategy.",
+fxGood:{quality:8,risk:-8,coverage:8,morale:5},fxPartial:{quality:4,risk:0,coverage:4},fxBad:{quality:-5,risk:10,coverage:-5}},
+{name:"Risk Assessment",mode:"mc",scenario:"During risk assessment, you identify that the payment module has never been tested before and has complex third-party integrations. What do you do?",options:[
+{label:"A",text:"Apply risk-based testing: classify payment module as high-risk, allocate maximum test effort and coverage to it first.",type:"correct",feedback:"ISO 29119 supports risk-based testing. High-risk areas must receive proportionally higher test effort.",fx:{quality:10,risk:-15,coverage:15,satisfaction:10}},
+{label:"B",text:"Test all modules equally regardless of risk level.",type:"partial",feedback:"Equal coverage sounds fair but wastes effort on low-risk areas while leaving critical ones undertested.",fx:{quality:5,risk:5,coverage:10,budget:-10}},
+{label:"C",text:"Ignore the payment module risk since it is a third-party component and not your team's responsibility.",type:"incorrect",feedback:"Third-party integrations must be included in the test scope. Integration failures are your team's responsibility to detect.",fx:{quality:-20,risk:25,satisfaction:-15}},
+{label:"D",text:"Flag the risk in the risk register but take no immediate action until the execution phase.",type:"partial",feedback:"Logging the risk is good practice, but delaying action increases exposure.",fx:{risk:10,quality:2}}]},
+{name:"Test Design Techniques",mode:"mc",scenario:"You need to design test cases for the user registration module. The module has multiple input fields with validation rules (email format, password strength, age range 18-120). Which test design technique should you prioritize?",options:[
+{label:"A",text:"Apply boundary value analysis and equivalence partitioning as defined in ISO 29119-4 to systematically cover valid and invalid input ranges.",type:"correct",feedback:"ISO 29119-4 defines test design techniques. BVA and EP are fundamental black-box techniques that maximize defect detection with minimal test cases.",fx:{quality:10,risk:-10,coverage:15}},
+{label:"B",text:"Write test cases based on your personal experience with similar modules.",type:"partial",feedback:"Experience-based testing is valid but unsystematic. It may miss edge cases that structured techniques would catch.",fx:{quality:5,risk:5,coverage:5}},
+{label:"C",text:"Only test with valid inputs to verify the happy path works correctly.",type:"incorrect",feedback:"Testing only valid inputs ignores negative testing entirely. Invalid inputs often reveal critical security vulnerabilities.",fx:{quality:-15,risk:20,coverage:-10,satisfaction:-5}},
+{label:"D",text:"Use random input values to test the module extensively.",type:"partial",feedback:"Random testing can find unexpected bugs but is inefficient. Structured techniques provide better coverage with fewer tests.",fx:{quality:3,coverage:5,budget:-10,time:-5}}]},
+{name:"Test Case Prioritization",mode:"open",scenario:"You have 200 test cases but only enough time to execute 120. How would you prioritize which test cases to run? Describe your prioritization strategy.",
+hint:"Consider risk levels, business criticality, user frequency, regulatory requirements, and defect history.",
+keywords:[
+{label:"Risk-Based Priority",terms:["risk","risk-based","high risk","risk level"]},
+{label:"Business Criticality",terms:["business critical","critical","business impact","business value","revenue"]},
+{label:"User Frequency",terms:["frequently used","user frequency","common use","most used","usage"]},
+{label:"Regulatory/Compliance",terms:["regulatory","compliance","legal","regulation","security"]},
+{label:"Defect History",terms:["defect history","bug history","defect-prone","previous defects","past failures"]},
+{label:"Coverage Impact",terms:["coverage","code coverage","requirement coverage","test coverage"]},
+{label:"Severity Mapping",terms:["severity","impact","critical path","core functionality"]}],
+idealAnswer:"Prioritize based on: risk level (high-risk modules first), business criticality (revenue-impacting features), user frequency (most-used paths), regulatory/compliance requirements, defect history (defect-prone areas), coverage impact, and severity of potential failures.",
+fxGood:{quality:8,risk:-10,coverage:10,satisfaction:5},fxPartial:{quality:4,coverage:5},fxBad:{quality:-5,risk:10,coverage:-10}},
+{name:"Test Execution",mode:"mc",crisis:{title:"⚡ Crisis: Key Developer Sick!",text:"A key developer just called in sick and will be unavailable for 4 days! This impacts your team's velocity and morale.",fx:{morale:-10,time:-5}},
+scenario:"During test execution, your team discovers that 40% of test cases are failing. The deadline is in 2 weeks. What do you do?",options:[
+{label:"A",text:"Prioritize failed test cases by severity, report all defects formally, escalate critical failures to the project manager, and re-plan remaining test effort.",type:"correct",feedback:"Formal defect reporting and severity-based prioritization are core ISO 29119 practices.",fx:{quality:10,risk:-10,satisfaction:10,morale:5}},
+{label:"B",text:'Mark minor failures as "known issues" and continue testing to meet the deadline.',type:"incorrect",feedback:"Suppressing defects violates testing integrity and misleads stakeholders about product quality.",fx:{quality:-20,risk:20,satisfaction:-20,morale:-10}},
+{label:"C",text:"Stop all testing and wait for developers to fix all failures before continuing.",type:"partial",feedback:"Waiting ensures a clean base, but halting all testing wastes the remaining time.",fx:{budget:-15,time:-20,morale:-5}},
+{label:"D",text:"Run only the critical test cases and skip the rest to save time.",type:"partial",feedback:"Focusing on critical tests is pragmatic under time pressure, but coverage suffers significantly.",fx:{time:10,coverage:-20,risk:10}}]},
+{name:"Test Environment Issues",mode:"mc",scenario:"Your test environment is unstable — tests pass in one run and fail in the next with no code changes. The team is losing confidence in the test results. What do you do?",options:[
+{label:"A",text:"Halt testing on the unstable environment, investigate root cause, document environment requirements per ISO 29119, and establish a controlled, reproducible test environment before resuming.",type:"correct",feedback:"ISO 29119 emphasizes that test environments must be controlled and documented. Unreliable environments produce unreliable results and waste effort.",fx:{quality:10,risk:-10,morale:10,time:-5}},
+{label:"B",text:"Continue testing and mark flaky results as inconclusive in the report.",type:"partial",feedback:"Continuing produces test data but inconclusive results undermine confidence and may hide real defects.",fx:{quality:-5,risk:10,morale:-5}},
+{label:"C",text:"Blame the infrastructure team and wait for them to fix it.",type:"incorrect",feedback:"Passing blame without action wastes valuable time. The test team must actively coordinate environment stability.",fx:{quality:-10,risk:15,morale:-15,time:-10}},
+{label:"D",text:"Switch to testing on developer machines as a temporary workaround.",type:"partial",feedback:"Developer machines differ from production, so tests may not reflect real behavior, but it keeps testing moving.",fx:{coverage:5,risk:10,time:5,quality:-5}}]},
+{name:"Incident Management",mode:"mc",scenario:"A critical defect is found in the authentication module 1 week before release. Fixing it requires 3 days of development work. What do you do?",options:[
+{label:"A",text:"Log the defect formally with full details, assign critical priority, coordinate with the development team for an immediate fix, and retest after the fix.",type:"correct",feedback:"Formal incident management with retest cycles is required by ISO 29119. Critical defects must never be deferred without stakeholder approval.",fx:{quality:15,risk:-15,satisfaction:15,coverage:5}},
+{label:"B",text:"Log the defect but defer the fix to the next release to avoid delaying the deadline.",type:"partial",feedback:"Deferral may be acceptable for low-risk defects, but deferring a critical authentication failure puts users at serious risk.",fx:{time:10,risk:20,satisfaction:-15,quality:-10}},
+{label:"C",text:"Release the software without fixing the defect and inform the client after release.",type:"incorrect",feedback:"Releasing software with known critical defects without informed consent violates professional and ISO standards.",fx:{quality:-25,satisfaction:-30,risk:30}},
+{label:"D",text:"Fix the defect without retesting to save time.",type:"partial",feedback:"The fix addresses the defect but without retesting you cannot confirm it works or hasn't introduced new bugs.",fx:{quality:-5,risk:15,time:5}}]},
+{name:"Incident Report Writing",mode:"open",scenario:"You need to write a formal incident report for the critical authentication defect. What key information should be included in a well-structured incident report?",
+hint:"Think about identification, description, reproduction steps, severity, environment details, and traceability.",
+keywords:[
+{label:"Defect Summary/Title",terms:["summary","title","description","overview"]},
+{label:"Severity & Priority",terms:["severity","priority","critical","urgency"]},
+{label:"Steps to Reproduce",terms:["steps to reproduce","reproduction","reproduce","repro steps","how to reproduce"]},
+{label:"Expected vs Actual Result",terms:["expected","actual","expected result","actual result","behavior"]},
+{label:"Environment Details",terms:["environment","browser","os","version","platform","configuration"]},
+{label:"Screenshots/Evidence",terms:["screenshot","evidence","log","attachment","proof","video"]},
+{label:"Assigned To",terms:["assigned","assignee","developer","owner","responsible"]},
+{label:"Status & Resolution",terms:["status","resolution","open","closed","fixed","workflow"]}],
+idealAnswer:"A formal incident report should include: a clear summary/title, severity and priority classification, detailed steps to reproduce, expected vs actual results, environment details (OS, browser, version), supporting evidence (screenshots/logs), assignee, and status tracking through resolution.",
+fxGood:{quality:8,risk:-8,satisfaction:8},fxPartial:{quality:3,risk:0},fxBad:{quality:-5,risk:10,satisfaction:-5}},
+{name:"Monitoring & Control",mode:"mc",crisis:{title:"⚡ Crisis: Server Outage!",text:"The test environment server experienced an unexpected outage, costing your team half a day of testing time!",fx:{time:-5,morale:-10}},
+scenario:"Your test metrics show test coverage is at 62%, defect removal efficiency is low, and you have 3 days left. The project manager asks for a status report. What do you provide?",options:[
+{label:"A",text:"Provide a transparent, metric-based status report including test coverage, defect counts by severity, risk status, and a realistic assessment of release readiness.",type:"correct",feedback:"ISO 29119 requires honest, metric-based reporting. Transparency allows stakeholders to make informed decisions.",fx:{satisfaction:10,morale:10,quality:5,risk:-5}},
+{label:"B",text:"Report that everything is on track to avoid causing panic among stakeholders.",type:"incorrect",feedback:"Misreporting test status is a serious professional violation. Stakeholders need accurate information to manage risk.",fx:{satisfaction:-20,risk:20,morale:-15}},
+{label:"C",text:"Report only the positive metrics and omit the coverage and defect data.",type:"partial",feedback:"Selective reporting is misleading. It prevents stakeholders from understanding the true risk.",fx:{risk:15,satisfaction:-10}},
+{label:"D",text:"Escalate the situation to senior management and request a deadline extension.",type:"partial",feedback:"Escalation is appropriate but should come with a full status report and a recovery plan, not just a request.",fx:{time:10,morale:-5,risk:-5}}]},
+{name:"Test Completion Criteria",mode:"open",scenario:"Before making the release decision, you need to define objective test completion criteria. What measurable criteria would you define to determine if testing is truly complete?",
+hint:"Think about coverage thresholds, defect metrics, pass rates, risk levels, and stakeholder sign-off.",
+keywords:[
+{label:"Test Coverage Threshold",terms:["coverage","test coverage","coverage threshold","80%","90%","percentage"]},
+{label:"Defect Metrics",terms:["defect","defect density","open defects","outstanding bugs","zero critical"]},
+{label:"Pass Rate",terms:["pass rate","pass percentage","tests passed","success rate"]},
+{label:"Risk Assessment",terms:["risk","risk level","residual risk","risk acceptance","acceptable risk"]},
+{label:"Requirements Coverage",terms:["requirements","requirement coverage","traceability","requirement","all requirements"]},
+{label:"Stakeholder Approval",terms:["stakeholder","approval","sign-off","sign off","management","agreed"]},
+{label:"Performance Criteria",terms:["performance","response time","load","scalability","non-functional"]}],
+idealAnswer:"Test completion criteria should include: minimum test coverage threshold (e.g., 80%+), zero open critical/high defects, acceptable pass rate, residual risk assessment within tolerance, full requirements traceability/coverage, stakeholder sign-off, and non-functional/performance criteria met.",
+fxGood:{quality:8,risk:-10,satisfaction:8,coverage:5},fxPartial:{quality:4,risk:0,coverage:3},fxBad:{quality:-5,risk:10,satisfaction:-5}},
+{name:"Requirements Testability Review",mode:"mc",scenario:"Before test design begins, you review the project requirements and find that many are vaguely written — e.g., 'The system should be fast' and 'The UI should be user-friendly.' What do you do?",options:[
+{label:"A",text:"Flag the ambiguous requirements and work with business analysts to make them testable with measurable acceptance criteria (e.g., 'Response time < 2 seconds').",type:"correct",feedback:"ISO 29119 emphasizes that test basis must be clear and testable. Ambiguous requirements lead to untestable and subjective test cases.",fx:{quality:10,risk:-10,coverage:10,satisfaction:5}},
+{label:"B",text:"Interpret the requirements yourself based on experience and write test cases accordingly.",type:"partial",feedback:"Self-interpretation may work short-term but creates misalignment with stakeholder expectations and untraceable test basis.",fx:{quality:5,risk:5,coverage:5}},
+{label:"C",text:"Skip the ambiguous requirements and only test the clearly defined ones.",type:"incorrect",feedback:"Skipping requirements means entire features go untested. This violates test coverage principles and increases risk.",fx:{quality:-15,risk:20,coverage:-15}},
+{label:"D",text:"Document the ambiguity in the test plan but proceed with testing as-is.",type:"partial",feedback:"Documentation is good practice, but without resolving ambiguity, test cases remain subjective and unreliable.",fx:{quality:3,risk:5,coverage:0}}]},
+{name:"Test Data Management",mode:"mc",scenario:"Your banking application requires realistic test data including account numbers, transaction histories, and personal information. The development team offers to copy production data for testing. What do you do?",options:[
+{label:"A",text:"Reject production data due to privacy regulations. Create synthetic test data that mirrors production patterns but contains no real customer information, and document the test data strategy.",type:"correct",feedback:"Using real customer data in test environments violates GDPR/KVKK and other data protection regulations. Synthetic data with proper documentation is the ISO 29119 compliant approach.",fx:{quality:10,risk:-15,satisfaction:10,budget:-5}},
+{label:"B",text:"Accept the production data since it provides the most realistic testing scenarios.",type:"incorrect",feedback:"Using real customer data in non-production environments is a serious data protection violation that can result in legal penalties and reputation damage.",fx:{quality:-10,risk:25,satisfaction:-15}},
+{label:"C",text:"Anonymize the production data by masking sensitive fields before using it.",type:"partial",feedback:"Data masking is better than raw production data, but incomplete anonymization can still expose sensitive information. Full synthetic data is safer.",fx:{quality:5,risk:5,coverage:5}},
+{label:"D",text:"Use minimal hardcoded test data to keep things simple.",type:"partial",feedback:"Hardcoded data is safe but lacks variety. It may miss edge cases that realistic data patterns would reveal.",fx:{quality:0,risk:0,coverage:-10,time:5}}]},
+{name:"Regression Testing",mode:"mc",crisis:{title:"⚡ Crisis: Critical Hotfix Deployed!",text:"A critical production bug was fixed with an emergency hotfix. The fix touched core payment processing logic and was deployed without full review!",fx:{risk:10,morale:-5,quality:-5}},
+scenario:"After the emergency hotfix to the payment module, you need to plan regression testing. The full regression suite takes 4 days but you only have 1.5 days. What is your approach?",options:[
+{label:"A",text:"Apply risk-based regression: run all test cases directly related to the changed payment module, its integration points, and high-priority business flows. Document what was covered and what was excluded with justification.",type:"correct",feedback:"Risk-based regression is an ISO 29119 best practice. Focus testing effort on areas most likely affected by the change while documenting coverage decisions.",fx:{quality:10,risk:-10,coverage:10,time:-5}},
+{label:"B",text:"Run the full regression suite anyway, even if it means missing the deadline.",type:"partial",feedback:"Full regression is thorough but impractical under time constraints. Missing deadlines has its own project risks.",fx:{quality:5,risk:-5,time:-20,budget:-10}},
+{label:"C",text:"Skip regression testing since the hotfix was small and only touched one module.",type:"incorrect",feedback:"Even small changes can have cascading effects. Skipping regression testing after code changes violates basic testing principles.",fx:{quality:-20,risk:25,coverage:-15}},
+{label:"D",text:"Run only the exact test case that originally found the bug to confirm it's fixed.",type:"partial",feedback:"Confirmation testing is necessary but insufficient. You must also check that the fix didn't break related functionality (regression).",fx:{quality:-5,risk:15,coverage:-10,time:10}}]},
+{name:"Performance Testing Strategy",mode:"open",scenario:"The banking application must handle 10,000 concurrent users during peak hours. You need to plan non-functional testing. Describe your performance testing strategy and what types of performance tests you would conduct.",
+hint:"Think about load testing, stress testing, endurance testing, scalability, response time thresholds, and tools.",
+keywords:[
+{label:"Load Testing",terms:["load test","load testing","normal load","expected load","concurrent users"]},
+{label:"Stress Testing",terms:["stress test","stress testing","beyond capacity","breaking point","overload"]},
+{label:"Endurance/Soak Testing",terms:["endurance","soak test","long duration","sustained load","memory leak"]},
+{label:"Response Time Thresholds",terms:["response time","latency","threshold","sla","seconds","milliseconds"]},
+{label:"Scalability Testing",terms:["scalability","scale","scaling","horizontal","vertical"]},
+{label:"Performance Baselines",terms:["baseline","benchmark","metrics","monitoring","cpu","memory"]},
+{label:"Testing Tools",terms:["jmeter","gatling","locust","tool","k6","artillery","loadrunner"]}],
+idealAnswer:"A comprehensive performance testing strategy should include: load testing (normal expected load), stress testing (beyond capacity to find breaking points), endurance/soak testing (sustained load over time for memory leaks), defined response time thresholds/SLAs, scalability testing, performance baselines and monitoring, and appropriate testing tools like JMeter or Gatling.",
+fxGood:{quality:8,risk:-10,coverage:8,satisfaction:5},fxPartial:{quality:4,risk:-5,coverage:4},fxBad:{quality:-5,risk:10,satisfaction:-5}},
+{name:"Security Testing Awareness",mode:"mc",scenario:"During testing of the banking application's login page, a junior tester discovers they can access other users' account data by modifying the URL parameters. This is a critical security vulnerability. What do you do?",options:[
+{label:"A",text:"Immediately log the vulnerability as a critical security defect with restricted access, notify the security team and project manager, halt testing on the affected module, and request a security audit of related components.",type:"correct",feedback:"Security vulnerabilities in banking systems require immediate escalation. ISO 29119 treats security defects as highest priority. Restricting access to the defect report prevents exploitation.",fx:{quality:15,risk:-15,satisfaction:10,morale:5}},
+{label:"B",text:"Log it as a normal defect and continue testing other modules.",type:"partial",feedback:"Treating a critical security vulnerability as a normal defect delays response and exposes the system to potential exploitation during the testing period.",fx:{quality:-5,risk:15,satisfaction:-10}},
+{label:"C",text:"Try to exploit the vulnerability further to understand its full scope before reporting.",type:"incorrect",feedback:"Unauthorized exploitation of vulnerabilities, even during testing, can violate legal and ethical boundaries. Report immediately and let security specialists assess scope.",fx:{quality:-10,risk:20,morale:-10}},
+{label:"D",text:"Report it verbally to the developer and ask them to fix it quietly.",type:"partial",feedback:"Informal reporting bypasses the defect tracking process. Critical defects must be formally documented for traceability, compliance, and audit purposes.",fx:{quality:-5,risk:10,satisfaction:-5}}]},
+{name:"Stakeholder Communication",mode:"mc",scenario:"The CEO attends a project review meeting and asks: 'Can you guarantee the software is bug-free?' How do you respond?",options:[
+{label:"A",text:"Explain professionally that testing cannot prove the absence of defects, only their presence. Present the current quality metrics, risk levels, and test coverage to give a realistic confidence assessment.",type:"correct",feedback:"One of the fundamental principles of testing (ISO 29119 and ISTQB) is that exhaustive testing is impossible. Honest communication about what testing can and cannot guarantee builds trust.",fx:{satisfaction:10,morale:5,quality:5,risk:-5}},
+{label:"B",text:"Say 'Yes, we have tested everything thoroughly and the software is ready.'",type:"incorrect",feedback:"Claiming bug-free software is dishonest and professionally irresponsible. No amount of testing can guarantee zero defects.",fx:{satisfaction:-15,risk:20,quality:-10,morale:-10}},
+{label:"C",text:"Avoid the question and redirect to the project timeline discussion.",type:"partial",feedback:"Avoiding the question misses an opportunity to educate stakeholders about testing realities. It may also appear evasive.",fx:{satisfaction:-5,risk:5,morale:-5}},
+{label:"D",text:"Say testing is the development team's responsibility, not yours.",type:"incorrect",feedback:"As Test Manager, you are responsible for communicating test results. Deflecting responsibility damages trust and team relationships.",fx:{satisfaction:-20,morale:-15,risk:15}}]},
+{name:"Test Automation Decision",mode:"mc",scenario:"Your team has been executing 500 regression test cases manually each sprint, taking 3 days. The project has 8 sprints remaining. Management asks you to automate testing. What is your approach?",options:[
+{label:"A",text:"Analyze the test suite: automate stable, repetitive, high-volume regression tests first. Keep exploratory, usability, and frequently changing tests manual. Create an automation strategy with ROI analysis and a phased implementation plan.",type:"correct",feedback:"Strategic automation follows the test automation pyramid. Not all tests should be automated. ISO 29119 supports a balanced approach based on ROI, stability, and test type.",fx:{quality:10,risk:-10,budget:5,coverage:10,time:5}},
+{label:"B",text:"Automate all 500 test cases immediately to save maximum time.",type:"partial",feedback:"Automating everything at once is impractical and expensive. Unstable or UI-heavy tests often break frequently, creating high maintenance costs.",fx:{quality:5,budget:-15,time:-10,coverage:5}},
+{label:"C",text:"Reject automation entirely — manual testing is more thorough and reliable.",type:"incorrect",feedback:"Refusing automation for repetitive regression tests wastes team effort and budget. Manual testing is valuable but not always the most efficient approach.",fx:{quality:-5,risk:10,budget:-10,morale:-10}},
+{label:"D",text:"Outsource all automation to an external vendor to avoid disrupting the current team.",type:"partial",feedback:"Outsourcing can help but requires coordination, knowledge transfer, and oversight. Without internal ownership, automation quality may suffer.",fx:{quality:0,budget:-10,risk:5,time:5}}]},
+{name:"Defect Root Cause Analysis",mode:"open",scenario:"After 4 weeks of testing, you notice a pattern: 60% of all defects are found in the payment and authentication modules, and most are related to input validation. The development team keeps fixing individual bugs without addressing the root cause. What approach would you recommend?",
+hint:"Think about root cause analysis, defect patterns, process improvement, training, code review, and prevention strategies.",
+keywords:[
+{label:"Root Cause Analysis",terms:["root cause","root-cause","rca","why","underlying","fundamental"]},
+{label:"Defect Pattern Analysis",terms:["pattern","trend","cluster","concentration","distribution","recurring"]},
+{label:"Code Review",terms:["code review","peer review","review","inspection","static analysis"]},
+{label:"Developer Training",terms:["training","education","workshop","awareness","skill"]},
+{label:"Input Validation Standards",terms:["validation","input validation","sanitization","standard","guideline","checklist"]},
+{label:"Process Improvement",terms:["process","improvement","prevention","proactive","shift left"]},
+{label:"Defect Prevention",terms:["prevention","prevent","preventive","early detection","shift-left"]}],
+idealAnswer:"Recommend: formal root cause analysis (RCA) of defect clusters, defect pattern/trend analysis to identify systemic issues, mandatory code reviews for high-risk modules, developer training on input validation best practices, establishing coding standards/checklists, and shifting testing left with early defect prevention strategies.",
+fxGood:{quality:10,risk:-10,coverage:5,morale:5},fxPartial:{quality:5,risk:-5},fxBad:{quality:-5,risk:10,morale:-5}},
+{name:"Configuration Management",mode:"mc",crisis:{title:"⚡ Crisis: Wrong Build Deployed!",text:"The wrong version of the software was deployed to the test environment! Two days of test results may be invalid because tests ran against an outdated build.",fx:{time:-10,morale:-10,quality:-5}},
+scenario:"After discovering that tests ran against the wrong build, you need to prevent this from happening again. What is the most important action?",options:[
+{label:"A",text:"Implement a configuration management process: version control all test artifacts, establish build verification tests (BVT), require build checksums before testing, and maintain a traceability matrix linking test results to specific builds.",type:"correct",feedback:"Configuration management is a key ISO 29119 requirement. Knowing exactly what was tested against which build version is essential for reliable and auditable test results.",fx:{quality:10,risk:-15,coverage:5,morale:5}},
+{label:"B",text:"Add a manual step where someone verbally confirms the build version before testing starts.",type:"partial",feedback:"Manual verification is error-prone and unscalable. Automated build verification provides more reliable protection.",fx:{quality:3,risk:5,morale:0}},
+{label:"C",text:"Blame the DevOps team and request they fix their deployment process.",type:"incorrect",feedback:"While DevOps shares responsibility, the test team must have its own verification mechanisms. Blame-shifting doesn't solve the problem.",fx:{quality:-5,risk:15,morale:-15}},
+{label:"D",text:"Accept the risk and re-run only the failed tests against the correct build.",type:"partial",feedback:"Re-running failed tests is necessary, but without process changes, the same mistake will happen again. Systematic prevention is needed.",fx:{quality:0,risk:10,time:-5}}]},
+{name:"User Acceptance Testing",mode:"mc",scenario:"The software has passed system testing and is ready for User Acceptance Testing (UAT). Business users will test the system. As Test Manager, how do you coordinate UAT?",options:[
+{label:"A",text:"Create a UAT plan with clear objectives, provide business users with test scenarios based on real workflows, set up a dedicated UAT environment, establish a feedback and defect reporting process, and define UAT acceptance criteria.",type:"correct",feedback:"UAT must be planned and structured, not ad-hoc. ISO 29119 requires clear objectives, documented scenarios, and defined acceptance criteria for all test levels including UAT.",fx:{quality:10,risk:-10,satisfaction:15,coverage:5}},
+{label:"B",text:"Give business users access to the system and let them explore freely without any guidance.",type:"partial",feedback:"Unstructured UAT may miss critical business flows. While exploratory testing by users is valuable, it should complement structured scenarios, not replace them.",fx:{quality:0,risk:10,satisfaction:-5,coverage:-5}},
+{label:"C",text:"Skip UAT — your team already tested everything during system testing.",type:"incorrect",feedback:"System testing and UAT have different objectives. System testing verifies technical requirements; UAT validates business requirements from the user's perspective.",fx:{quality:-15,risk:20,satisfaction:-20}},
+{label:"D",text:"Have your test team execute the UAT scenarios on behalf of the business users to save time.",type:"partial",feedback:"Testers cannot replace actual business users in UAT. Users bring domain knowledge and real-world usage patterns that testers may not have.",fx:{quality:-5,risk:10,satisfaction:-10,time:5}}]},
+{name:"Lessons Learned",mode:"open",scenario:"The project is nearly complete. You are asked to conduct a lessons learned session and write a test process improvement report. What key areas would you cover in this retrospective?",
+hint:"Think about what went well, what went wrong, process gaps, metrics analysis, tool effectiveness, and improvement recommendations.",
+keywords:[
+{label:"What Went Well",terms:["went well","success","positive","strength","effective","worked"]},
+{label:"What Went Wrong",terms:["went wrong","challenge","problem","issue","failure","mistake","gap"]},
+{label:"Process Improvements",terms:["process","improvement","improve","optimize","enhance","better"]},
+{label:"Metrics Review",terms:["metrics","data","numbers","statistics","measurement","kpi"]},
+{label:"Tool & Technology",terms:["tool","technology","automation","infrastructure","environment"]},
+{label:"Team & Communication",terms:["team","communication","collaboration","training","knowledge","skill"]},
+{label:"Recommendations",terms:["recommendation","suggest","action item","next time","future","plan"]}],
+idealAnswer:"A lessons learned report should cover: what went well (successes to repeat), what went wrong (challenges and root causes), process improvement opportunities, metrics review (defect density, coverage achieved, productivity), tool and technology effectiveness, team dynamics and communication effectiveness, and concrete recommendations with action items for future projects.",
+fxGood:{quality:8,risk:-8,morale:10,satisfaction:5},fxPartial:{quality:4,morale:5},fxBad:{quality:-3,morale:-5}},
+{name:"API Testing Strategy",mode:"mc",scenario:"The banking application has 45 REST API endpoints used by the mobile app, web app, and third-party partners. The development team says 'We tested the UI, so the APIs are fine.' What is your response?",options:[
+{label:"A",text:"Insist on dedicated API testing: validate request/response schemas, error handling, authentication, rate limiting, and data integrity independently of the UI. API tests are faster, more reliable, and catch integration issues the UI cannot.",type:"correct",feedback:"API testing is a critical layer in the test automation pyramid. UI testing alone cannot verify API contracts, error codes, security headers, or performance under load.",fx:{quality:10,risk:-10,coverage:10,satisfaction:5}},
+{label:"B",text:"Agree — if the UI works, the APIs must be working correctly.",type:"incorrect",feedback:"UI testing only covers one consumer's path through the API. Other consumers (mobile, partners) may use different endpoints or parameters that go untested.",fx:{quality:-15,risk:20,coverage:-10}},
+{label:"C",text:"Test only the critical payment APIs and skip the rest.",type:"partial",feedback:"Prioritizing critical APIs is reasonable, but completely skipping others leaves gaps. A risk-based approach should cover all APIs at some level.",fx:{quality:5,risk:5,coverage:-5}},
+{label:"D",text:"Ask the development team to write their own API tests since they built the APIs.",type:"partial",feedback:"Developer unit/integration tests are valuable but insufficient. Independent test team verification provides an unbiased quality assessment.",fx:{quality:0,risk:10,coverage:0,morale:-5}}]},
+{name:"Boundary Value Analysis Deep Dive",mode:"open",scenario:"You are designing test cases for a bank transfer module. The rules are: minimum transfer amount is $1, maximum is $50,000, and the daily limit per account is $100,000. Using Boundary Value Analysis (BVA) from ISO 29119-4, describe the specific test values you would use.",
+hint:"Think about minimum, maximum, just below minimum, just above maximum, boundary points, and partitioning.",
+keywords:[
+{label:"Minimum Boundary",terms:["minimum","$1","1 dollar","min","lower bound","lower limit"]},
+{label:"Below Minimum",terms:["below minimum","$0","0 dollar","0.99","less than 1","negative","below"]},
+{label:"Maximum Boundary",terms:["maximum","$50,000","50000","max","upper bound","upper limit"]},
+{label:"Above Maximum",terms:["above maximum","$50,001","50001","exceed","over 50","above"]},
+{label:"Daily Limit",terms:["daily limit","$100,000","100000","cumulative","daily","aggregate"]},
+{label:"Valid Partitions",terms:["valid","between","normal","middle","typical","equivalent","partition"]},
+{label:"Edge Cases",terms:["edge","decimal","cents","zero","boundary","corner","special"]}],
+idealAnswer:"BVA test values should include: $0 (below minimum - invalid), $0.99 (just below minimum - invalid), $1 (minimum boundary - valid), $2 (just above minimum - valid), a typical middle value like $25,000, $49,999 (just below maximum - valid), $50,000 (maximum boundary - valid), $50,001 (just above maximum - invalid), and daily limit tests at $99,999, $100,000, and $100,001.",
+fxGood:{quality:10,risk:-8,coverage:10},fxPartial:{quality:5,risk:-3,coverage:5},fxBad:{quality:-5,risk:8,coverage:-5}},
+{name:"Exploratory Testing",mode:"mc",scenario:"After executing all scripted test cases, a senior tester suggests conducting exploratory testing sessions. Some team members argue this is unstructured and wastes time. How do you handle this?",options:[
+{label:"A",text:"Approve time-boxed exploratory testing sessions with clear charters (areas to explore, objectives, and documentation of findings). Exploratory testing finds defects that scripted tests miss by leveraging tester creativity and domain knowledge.",type:"correct",feedback:"ISO 29119 recognizes exploratory testing as a valid technique. Chartered, time-boxed sessions provide structure while allowing creative investigation that scripted tests cannot replicate.",fx:{quality:10,risk:-10,coverage:8,morale:5}},
+{label:"B",text:"Reject exploratory testing — all testing should follow pre-written test cases for consistency.",type:"incorrect",feedback:"Strictly scripted testing misses many real-world defects. Studies show exploratory testing finds 30-50% of defects that scripted testing misses.",fx:{quality:-10,risk:15,coverage:-5,morale:-10}},
+{label:"C",text:"Allow exploratory testing but don't require any documentation since it's informal.",type:"partial",feedback:"Undocumented exploratory testing loses valuable findings. Charters and session notes ensure findings are actionable and reproducible.",fx:{quality:5,risk:0,coverage:5,morale:5}},
+{label:"D",text:"Only allow exploratory testing if there's extra time after scripted tests are complete.",type:"partial",feedback:"Treating exploratory testing as optional undervalues it. It should be planned alongside scripted testing, not as an afterthought.",fx:{quality:3,risk:5,coverage:3}}]},
+{name:"Traceability Matrix",mode:"open",scenario:"The project manager asks you to demonstrate that every business requirement has been tested and that no test case exists without a corresponding requirement. Describe how you would create and maintain a Requirements Traceability Matrix (RTM).",
+hint:"Think about mapping requirements to test cases, coverage gaps, orphan tests, forward/backward traceability, and tools.",
+keywords:[
+{label:"Requirement-to-Test Mapping",terms:["mapping","map","link","trace","requirement","test case","correspond"]},
+{label:"Forward Traceability",terms:["forward","requirement to test","coverage","covered","untested"]},
+{label:"Backward Traceability",terms:["backward","test to requirement","orphan","unnecessary","redundant"]},
+{label:"Coverage Gap Analysis",terms:["gap","missing","uncovered","coverage gap","not tested"]},
+{label:"Maintenance Process",terms:["maintain","update","change","revision","living document","current"]},
+{label:"Tool Support",terms:["tool","jira","excel","matrix","spreadsheet","management tool","alm"]}],
+idealAnswer:"An RTM should include: unique requirement IDs mapped to corresponding test case IDs (forward traceability), test cases mapped back to requirements (backward traceability to identify orphan tests), coverage gap analysis to find untested requirements, regular maintenance as requirements change, and tool support for automation of traceability tracking.",
+fxGood:{quality:8,risk:-10,coverage:10,satisfaction:5},fxPartial:{quality:4,risk:-5,coverage:5},fxBad:{quality:-5,risk:10,coverage:-8}},
+{name:"Static Testing Techniques",mode:"mc",crisis:{title:"⚡ Crisis: Major Design Flaw Found!",text:"A code review revealed a fundamental architectural flaw in the payment processing pipeline. If this had reached production, it could have caused data corruption!",fx:{quality:-5,time:-5,morale:-5}},
+scenario:"The crisis highlights the importance of static testing. You need to establish a static testing process. What approach do you implement?",options:[
+{label:"A",text:"Implement a multi-layered static testing strategy: formal peer code reviews for critical modules, automated static analysis tools for code quality and security scanning, requirements review walkthroughs, and design document inspections — all before dynamic testing begins.",type:"correct",feedback:"ISO 29119 strongly supports static testing techniques. Finding defects through reviews and analysis is 10x cheaper than finding them during dynamic testing or in production.",fx:{quality:15,risk:-15,coverage:5,budget:5}},
+{label:"B",text:"Rely on automated static analysis tools only — they're faster and more consistent than human reviews.",type:"partial",feedback:"Automated tools catch syntax and pattern issues but miss logical errors, design flaws, and business rule violations that human reviewers identify.",fx:{quality:5,risk:5,coverage:3}},
+{label:"C",text:"Skip static testing — dynamic testing will find the bugs anyway when we run the code.",type:"incorrect",feedback:"Dynamic testing cannot find all defect types. Requirements ambiguities, design flaws, and code maintainability issues are best found through static techniques.",fx:{quality:-15,risk:20,coverage:-10}},
+{label:"D",text:"Do informal desk checks where developers review their own code before committing.",type:"partial",feedback:"Self-review catches some issues but lacks the fresh perspective of peer review. Studies show developers miss 50-60% of their own defects.",fx:{quality:3,risk:5,morale:0}}]},
+{name:"Integration Testing Approach",mode:"mc",scenario:"The banking system has 5 major modules: User Management, Account Management, Payment Processing, Notification Service, and Reporting. They were developed by separate teams. How do you plan integration testing?",options:[
+{label:"A",text:"Use incremental integration testing: start by integrating and testing the most critical module pairs (e.g., Account + Payment), then progressively add modules. Define clear interface contracts, test data flows between modules, and verify error propagation across boundaries.",type:"correct",feedback:"Incremental integration testing (ISO 29119) localizes defects to specific interfaces. Testing critical integrations first follows risk-based prioritization principles.",fx:{quality:10,risk:-10,coverage:10,time:-5}},
+{label:"B",text:"Use big-bang integration: wait until all modules are complete, then integrate and test everything together.",type:"incorrect",feedback:"Big-bang integration makes defect localization extremely difficult. When 5 modules fail together, identifying which interface caused the failure is time-consuming.",fx:{quality:-15,risk:20,time:-10,morale:-10}},
+{label:"C",text:"Skip integration testing — each module was already tested individually during unit testing.",type:"incorrect",feedback:"Unit tests verify individual components but cannot detect interface mismatches, data format conflicts, or timing issues between modules.",fx:{quality:-20,risk:25,coverage:-15}},
+{label:"D",text:"Only test the Payment Processing integrations since that's the highest risk module.",type:"partial",feedback:"Focusing on high-risk integrations is sound, but ignoring other module interactions may leave critical defects in notification or reporting flows.",fx:{quality:5,risk:5,coverage:-5}}]},
+{name:"Test Reporting Dashboard",mode:"open",scenario:"Management wants a real-time test reporting dashboard to track project health. What key metrics and visualizations would you include in this dashboard?",
+hint:"Think about test execution progress, defect trends, coverage metrics, risk indicators, and productivity metrics.",
+keywords:[
+{label:"Test Execution Progress",terms:["execution","progress","pass","fail","blocked","remaining","run"]},
+{label:"Defect Metrics",terms:["defect","bug","defect density","open","closed","severity","trend"]},
+{label:"Coverage Metrics",terms:["coverage","requirement","code coverage","test coverage","percentage"]},
+{label:"Risk Indicators",terms:["risk","indicator","heat map","risk level","exposure","probability"]},
+{label:"Trend Analysis",terms:["trend","over time","graph","chart","daily","burndown","velocity"]},
+{label:"Productivity Metrics",terms:["productivity","efficiency","throughput","test per day","rate"]},
+{label:"Quality Gates",terms:["quality gate","threshold","target","criteria","benchmark","goal","kpi"]}],
+idealAnswer:"A test dashboard should include: test execution progress (passed/failed/blocked/remaining), defect metrics (open vs closed, severity distribution, defect density), coverage metrics (requirements and code coverage), risk indicators (heat maps, risk exposure), trend analysis (defect discovery rate, test burndown), team productivity metrics, and quality gate status indicators.",
+fxGood:{quality:8,risk:-8,satisfaction:10,morale:5},fxPartial:{quality:4,satisfaction:5},fxBad:{quality:-3,satisfaction:-5,morale:-5}},
+{name:"Accessibility Testing",mode:"mc",scenario:"A compliance officer informs you that the banking application must meet WCAG 2.1 AA accessibility standards. Your team has no accessibility testing experience. What do you do?",options:[
+{label:"A",text:"Add accessibility testing to the test plan: use automated tools (axe, WAVE) for basic checks, conduct manual testing with screen readers and keyboard-only navigation, include users with disabilities in UAT, and create an accessibility testing checklist based on WCAG criteria.",type:"correct",feedback:"Accessibility is both a legal requirement and a quality attribute. A combination of automated tools, manual testing, and real user testing provides comprehensive coverage.",fx:{quality:10,risk:-10,coverage:10,satisfaction:10}},
+{label:"B",text:"Run an automated accessibility scanner and fix whatever it finds — that should be sufficient.",type:"partial",feedback:"Automated tools catch only 30-40% of accessibility issues. Manual testing with assistive technologies is essential for meaningful compliance.",fx:{quality:5,risk:5,coverage:3}},
+{label:"C",text:"Ignore accessibility requirements — they can be addressed in a future release.",type:"incorrect",feedback:"Ignoring legal accessibility requirements exposes the organization to lawsuits and excludes users with disabilities. It's also a violation of many regulations.",fx:{quality:-15,risk:25,satisfaction:-15}},
+{label:"D",text:"Outsource all accessibility testing to a specialized vendor.",type:"partial",feedback:"External expertise is valuable but the team should build internal knowledge too. Relying entirely on vendors creates dependency and delays feedback.",fx:{quality:5,risk:0,budget:-10,coverage:5}}]},
+{name:"Mobile Testing Challenges",mode:"mc",crisis:{title:"⚡ Crisis: App Store Rejection!",text:"The mobile banking app was rejected by the App Store due to crashes on older devices. The team only tested on the latest devices!",fx:{satisfaction:-10,time:-5,morale:-10}},
+scenario:"After the app store rejection, you need to establish a proper mobile testing strategy. What approach do you take?",options:[
+{label:"A",text:"Define a device matrix covering top 90% of user devices based on analytics data. Test on real devices and emulators. Include OS version compatibility, screen size variations, network conditions (3G/4G/WiFi/offline), battery impact, and interrupt testing (calls, notifications).",type:"correct",feedback:"Mobile testing requires a structured device strategy. ISO 29119 principles of risk-based test design apply to selecting the right device/OS combinations for maximum coverage.",fx:{quality:10,risk:-15,coverage:10,satisfaction:10}},
+{label:"B",text:"Test on the 3 most popular devices only — we can't test every device.",type:"partial",feedback:"Three devices is too narrow. Users have diverse devices, OS versions, and screen sizes. A data-driven device matrix provides better coverage.",fx:{quality:5,risk:10,coverage:-5,satisfaction:-5}},
+{label:"C",text:"Use only emulators for testing — they're faster and cheaper than real devices.",type:"partial",feedback:"Emulators are useful for functional testing but miss device-specific issues like memory management, GPS accuracy, camera integration, and touch responsiveness.",fx:{quality:0,risk:10,coverage:0,budget:5}},
+{label:"D",text:"Focus only on the latest iOS and Android versions since users should keep their devices updated.",type:"incorrect",feedback:"Many users cannot or do not update their devices. Ignoring older OS versions alienates a significant portion of the user base and risks app store rejection.",fx:{quality:-10,risk:20,satisfaction:-15,coverage:-10}}]},
+{name:"Continuous Testing in CI/CD",mode:"mc",scenario:"The development team has adopted a CI/CD pipeline and deploys code changes multiple times per day. Your current manual testing process takes 3 days per release. How do you adapt?",options:[
+{label:"A",text:"Implement a continuous testing strategy: automated smoke tests run on every commit, integration tests run on every merge, full regression runs nightly, and manual exploratory testing is reserved for new features. Create quality gates that block deployment if tests fail.",type:"correct",feedback:"Continuous testing is essential for CI/CD. Automated quality gates at each pipeline stage ensure rapid feedback without sacrificing quality. This aligns with modern ISO 29119 interpretations.",fx:{quality:10,risk:-15,coverage:10,time:10,morale:5}},
+{label:"B",text:"Continue manual testing — slow down the deployment pipeline to match the testing pace.",type:"incorrect",feedback:"Blocking CI/CD with manual testing defeats its purpose. The team needs to adapt testing practices to match development velocity.",fx:{quality:-5,risk:15,time:-15,morale:-15}},
+{label:"C",text:"Skip testing for small changes and only test major releases.",type:"incorrect",feedback:"Small changes can introduce critical bugs. Every code change should go through at least automated smoke and regression tests.",fx:{quality:-20,risk:25,coverage:-15}},
+{label:"D",text:"Automate everything and eliminate manual testing completely.",type:"partial",feedback:"Full automation is not practical. Exploratory testing, usability testing, and edge case investigation still require human judgment and creativity.",fx:{quality:5,risk:5,coverage:5,morale:-5}}]},
+{name:"Test Team Structure",mode:"open",scenario:"You are building a test team for a large-scale banking project. The project involves web, mobile, API, and database testing. Describe how you would structure the test team, define roles, and allocate responsibilities.",
+hint:"Think about team roles, specializations, skill matrix, knowledge sharing, embedded testers vs centralized team.",
+keywords:[
+{label:"Test Manager/Lead",terms:["test manager","test lead","lead","manager","coordinator","head"]},
+{label:"Specialized Roles",terms:["specialist","automation","performance","security","mobile","api"]},
+{label:"Skill Matrix",terms:["skill","matrix","competency","training","cross-training","capability"]},
+{label:"Team Structure",terms:["structure","embedded","centralized","agile","squad","pod","cross-functional"]},
+{label:"Knowledge Sharing",terms:["knowledge","sharing","documentation","mentoring","pairing","review"]},
+{label:"Resource Allocation",terms:["allocation","resource","workload","capacity","planning","assign"]}],
+idealAnswer:"A well-structured test team should include: a test manager/lead for strategy and coordination, specialized roles (automation engineers, performance testers, security testers), a skill matrix to track competencies and identify training needs, a team structure (embedded testers in agile squads or centralized CoE), knowledge sharing practices (documentation, mentoring, pair testing), and clear resource allocation aligned with project priorities.",
+fxGood:{quality:8,risk:-8,morale:10,coverage:5},fxPartial:{quality:4,morale:5},fxBad:{quality:-3,morale:-5,risk:5}},
+{name:"Post-Release Monitoring",mode:"mc",scenario:"The banking application has been released to production. Your role as Test Manager is not over yet. What post-release testing activities should you perform?",options:[
+{label:"A",text:"Implement production monitoring: track error rates, response times, and user-reported issues. Conduct smoke testing in production, set up automated health checks, maintain a rapid response plan for critical bugs, and feed production data back into the test strategy for future releases.",type:"correct",feedback:"Post-release monitoring closes the feedback loop. Production data reveals real-world usage patterns and edge cases that pre-release testing may have missed. This continuous improvement cycle is essential.",fx:{quality:10,risk:-10,satisfaction:10,coverage:5}},
+{label:"B",text:"Testing is complete after release — any production issues are the operations team's responsibility.",type:"incorrect",feedback:"Abandoning quality responsibility at release creates a disconnect. Test teams should help diagnose production issues and improve test coverage for future cycles.",fx:{quality:-10,risk:15,satisfaction:-15,morale:-10}},
+{label:"C",text:"Only react to customer complaints as they come in.",type:"partial",feedback:"Reactive-only monitoring means issues affect many users before being detected. Proactive monitoring catches problems before users report them.",fx:{quality:-5,risk:10,satisfaction:-10}},
+{label:"D",text:"Run the full regression suite against production once a week.",type:"partial",feedback:"Regular production testing is good but should be lightweight (smoke tests, health checks). Full regression in production can impact real users and system performance.",fx:{quality:5,risk:0,time:-10,budget:-5}}]},
+{name:"Final Compliance Audit",mode:"mc",scenario:"Before the final release, an external auditor asks to review your testing process for ISO 29119 compliance. They want evidence of structured testing. What documentation should you be able to provide?",options:[
+{label:"A",text:"Present the complete test documentation package: organizational test policy, test plan, test design specifications, test case specifications, test execution logs, incident reports, and test completion report — all with full traceability.",type:"correct",feedback:"ISO 29119-3 defines a comprehensive documentation framework. Full traceability from requirements through test cases to results demonstrates a mature, auditable test process.",fx:{quality:10,risk:-10,satisfaction:10,coverage:5}},
+{label:"B",text:"Show the test execution results and defect reports only — those prove testing was done.",type:"partial",feedback:"Execution results alone don't demonstrate process compliance. Without plans, designs, and traceability, the auditor cannot verify the testing approach was systematic.",fx:{quality:5,risk:5,satisfaction:0}},
+{label:"C",text:"Admit that formal documentation was not maintained due to time pressure and promise to do better next time.",type:"incorrect",feedback:"Lack of documentation is a major compliance failure. ISO 29119 requires documented test processes. Promises don't satisfy audit requirements.",fx:{quality:-15,risk:20,satisfaction:-15,morale:-10}},
+{label:"D",text:"Quickly create the missing documentation retroactively before the audit.",type:"partial",feedback:"Retroactive documentation is better than nothing but may lack accuracy. It also indicates the process was not followed during the project, which auditors will likely identify.",fx:{quality:-5,risk:10,satisfaction:-5,time:-10}}]},
+{name:"Release Decision",mode:"mc",scenario:"The final metrics are in. You must make the release decision. Based on your project performance, choose the appropriate action.",options:[
+{label:"A",text:"Release if Quality ≥ 65, Risk ≤ 45, Test Coverage ≥ 60, and no open critical defects. Otherwise recommend delay.",type:"correct",feedback:"Release decisions must be based on objective exit criteria defined in the test completion report, as required by ISO 29119.",fx:{satisfaction:15,quality:10}},
+{label:"B",text:"Release regardless of metrics because the deadline cannot be missed.",type:"incorrect",feedback:"Releasing software that does not meet quality exit criteria is a serious violation of testing standards.",fx:{quality:-20,satisfaction:-25,risk:25}},
+{label:"C",text:"Delay the release by 2 weeks and re-run all test cases.",type:"partial",feedback:"A delay may be necessary but re-running all tests is inefficient. Only failed and high-risk cases need re-execution.",fx:{time:-20,budget:-15,quality:10}},
+{label:"D",text:"Release with documented known issues and a patch plan for the next sprint.",type:"partial",feedback:"Conditional release with documented risks can be acceptable if stakeholders formally approve it.",fx:{satisfaction:-5,risk:10,quality:-5}}]}
+];
+</script>
+</body>
+</html>
